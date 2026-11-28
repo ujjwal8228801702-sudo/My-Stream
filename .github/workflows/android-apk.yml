@@ -27,7 +27,7 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Inject TMDB API key
+      - name: Inject and verify TMDB API key
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: |
@@ -36,10 +36,18 @@ jobs:
           from pathlib import Path
           p = Path("app/src/main/assets/index.html")
           s = p.read_text()
-          key = os.environ.get("TMDB_API_KEY", "")
+          key = os.environ.get("TMDB_API_KEY", "").strip()
           if not key:
-              raise SystemExit("TMDB_API_KEY repository secret is missing")
-          p.write_text(s.replace("__TMDB_API_KEY__", key))
+              raise SystemExit("TMDB_API_KEY repository secret is missing or blank")
+          if key == "__TMDB_API_KEY__":
+              raise SystemExit("TMDB_API_KEY secret contains the placeholder, not a real key")
+          if "__TMDB_API_KEY__" not in s:
+              raise SystemExit("TMDB placeholder was not found in index.html")
+          s = s.replace("__TMDB_API_KEY__", key)
+          if "__TMDB_API_KEY__" in s:
+              raise SystemExit("TMDB placeholder remains after injection")
+          p.write_text(s)
+          print("TMDB key injected and verified; secret value hidden.")
           PY
 
       - name: Build APK
